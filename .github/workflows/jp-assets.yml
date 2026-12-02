@@ -178,6 +178,9 @@ jobs:
             echo "(empty)"
           fi
 
+      - name: Pack loadingbg-onlybg (13 files)
+        run: bash scripts/pack_loadingbg_onlybg.sh
+
       # Pack: cold start → only full zips
       - name: Pack full zips (cold start)
         if: steps.mode.outputs.mode == 'cold'
@@ -257,10 +260,12 @@ jobs:
 
             - jp-client-state.tar: azlassets logical state
             - loadingbg_full.zip / gallerypic_full.zip: full snapshots
+            - loadingbg-onlybg.zip: login + bg_1..bg_12 only (latest 13 files)
             - loadingbg_diff.zip / gallerypic_diff.zip: incremental diffs (if any)
           files: |
             jp-client-state.tar
             loadingbg_full.zip
+            loadingbg-onlybg.zip
             gallerypic_full.zip
             meta.txt
 
