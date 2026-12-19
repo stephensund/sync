@@ -81,6 +81,13 @@ fi
 OUT_ZIP_PATH="$(pwd)/$OUT_ZIP"
 ( cd "$STAGE_DIR" && zip -q -r "$OUT_ZIP_PATH" "${FILES[@]}" images )
 
+# Accumulative archive: add new unique pictures on top of the previous release.
+if ! "$PYTHON_BIN" scripts/collect_bgs_png.py "$STAGE_DIR" "BGs-PNG.zip"; then
+  echo "[onlybg] ERROR: BGs-PNG accumulation failed" >&2
+  rm -rf "$STAGE_DIR"
+  exit 1
+fi
+
 rm -rf "$STAGE_DIR"
 
 echo "[onlybg] Created $OUT_ZIP with 13 AssetBundles + $image_count PNG images"
