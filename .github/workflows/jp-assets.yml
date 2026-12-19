@@ -260,7 +260,7 @@ jobs:
 
             - jp-client-state.tar: azlassets logical state
             - loadingbg_full.zip / gallerypic_full.zip: full snapshots
-            - loadingbg-onlybg.zip: login + bg_1..bg_12 only (latest 13 files)
+            - loadingbg-onlybg.zip: latest 13 loadingbg bundles + extracted PNG images (images/)
             - loadingbg_diff.zip / gallerypic_diff.zip: incremental diffs (if any)
           files: |
             jp-client-state.tar

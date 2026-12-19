@@ -3,11 +3,13 @@ set -euo pipefail
 
 # Build an extra zip containing exactly 13 JP loading backgrounds:
 #   login + bg_1 .. bg_12
+# plus the unique PNG images embedded inside each AssetBundle (images/).
 # For each file, current_loadingbg wins over last_loadingbg, so the
 # archive always reflects the newest available snapshot.
 
 OUT_ZIP="loadingbg-onlybg.zip"
 STAGE_DIR="loadingbg-onlybg.tmp"
+PYTHON_BIN="${PYTHON:-python}"
 
 FILES=(
   login
@@ -29,7 +31,7 @@ rm -rf "$STAGE_DIR" "$OUT_ZIP"
 mkdir -p "$STAGE_DIR"
 
 missing=0
-zip_inputs=()
+copied=0
 
 for name in "${FILES[@]}"; do
   src=""
@@ -46,24 +48,40 @@ for name in "${FILES[@]}"; do
   fi
 
   cp -p "$src" "$STAGE_DIR/$name"
-  zip_inputs+=("$STAGE_DIR/$name")
+  copied=$((copied + 1))
 done
 
 if [ "$missing" -ne 0 ]; then
-  echo "[onlybg] ERROR: cannot build $OUT_ZIP; only ${#zip_inputs[@]}/13 files were found." >&2
+  echo "[onlybg] ERROR: cannot build $OUT_ZIP; only $copied/13 bundles were found." >&2
   rm -rf "$STAGE_DIR"
   exit 1
 fi
 
-if [ "${#zip_inputs[@]}" -ne 13 ]; then
-  echo "[onlybg] ERROR: expected 13 files, got ${#zip_inputs[@]}." >&2
+if [ "$copied" -ne 13 ]; then
+  echo "[onlybg] ERROR: expected 13 bundles, got $copied." >&2
   rm -rf "$STAGE_DIR"
   exit 1
 fi
 
-# -j stores basenames only, so the archive root has exactly these 13 files.
-zip -q -j "$OUT_ZIP" "${zip_inputs[@]}"
+# Extract embedded Texture2D images using azlassets' own extractor.
+if ! "$PYTHON_BIN" scripts/extract_loadingbg_images.py "$STAGE_DIR" "$STAGE_DIR/images"; then
+  echo "[onlybg] ERROR: embedded image extraction failed" >&2
+  rm -rf "$STAGE_DIR"
+  exit 1
+fi
+
+image_count=$(find "$STAGE_DIR/images" -type f -name '*.png' | wc -l)
+if [ "$image_count" -eq 0 ]; then
+  echo "[onlybg] ERROR: no PNG images were extracted" >&2
+  rm -rf "$STAGE_DIR"
+  exit 1
+fi
+
+# Keep 13 bundles at archive root and put pictures under images/.
+OUT_ZIP_PATH="$(pwd)/$OUT_ZIP"
+( cd "$STAGE_DIR" && zip -q -r "$OUT_ZIP_PATH" "${FILES[@]}" images )
+
 rm -rf "$STAGE_DIR"
 
-echo "[onlybg] Created $OUT_ZIP with ${#zip_inputs[@]} files: ${FILES[*]}"
+echo "[onlybg] Created $OUT_ZIP with 13 AssetBundles + $image_count PNG images"
 unzip -l "$OUT_ZIP"
