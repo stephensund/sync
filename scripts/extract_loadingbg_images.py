@@ -9,8 +9,8 @@ Extracted PNGs are written to `output_dir` with deterministic names:
 
     <basename>_<width>x<height>.png
 
-Images with identical SHA-256 inside the same AssetBundle are deduplicated,
-so the zip will not carry byte-for-byte copies of the same picture.
+Only the highest-resolution image (by pixel area) from each AssetBundle is
+kept; ties are broken by SHA-256 for deterministic output.
 """
 from __future__ import annotations
 
@@ -89,29 +89,21 @@ def main() -> int:
                 print(f"[onlybg] WARN: no image found in {name}", file=sys.stderr)
                 continue
 
-            seen_hashes: set[str] = set()
-            used_names: set[str] = set()
-
+            # Pixel area decides "highest resolution"; SHA-256 breaks ties
+            # so repeated runs always pick the same file.
+            ranked: list[tuple[int, str, Path, int, int]] = []
             for candidate in candidates:
                 digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
-                if digest in seen_hashes:
-                    continue
-                seen_hashes.add(digest)
-
                 with Image.open(candidate) as im:
                     width, height = im.size
+                ranked.append((width * height, digest, candidate, width, height))
 
-                base = f"{name}_{width}x{height}"
-                target_name = base + ".png"
-                suffix = 2
-                while target_name in used_names:
-                    target_name = f"{base}_{suffix}.png"
-                    suffix += 1
-                used_names.add(target_name)
-
-                shutil.copy2(candidate, output / target_name)
-                total_written += 1
-                print(f"[onlybg] image {name}: {target_name} ({width}x{height})")
+            ranked.sort(key=lambda item: (-item[0], item[1]))
+            _, _, best, width, height = ranked[0]
+            target_name = f"{name}_{width}x{height}.png"
+            shutil.copy2(best, output / target_name)
+            total_written += 1
+            print(f"[onlybg] image {name}: {target_name} ({width}x{height})")
     finally:
         os.chdir(original_cwd)
         # UnityPy may keep a file handle open on Windows; leftover temp files are harmless.
