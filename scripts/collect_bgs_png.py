@@ -12,9 +12,10 @@ Each image is named:
     <basename>_<width>x<height>_<sha256[:10]>.png
 
 The content hash in the filename is what makes accumulation safe: when a new
-game version replaces ``login`` or a ``bg_N`` bundle, the new picture gets a
-new filename instead of overwriting the old one. Identical pictures already
-have the same hash name and are skipped.
+game version replaces a login/bg bundle, the new picture gets a new filename
+instead of overwriting the old one. Identical pictures already have the same
+hash name and are skipped. Bundles are discovered dynamically from source_dir,
+so newly added login* art is collected automatically.
 
 For local verification only, set BGS_PNG_EXISTING_ZIP to a local archive to
 use instead of downloading from the Release.

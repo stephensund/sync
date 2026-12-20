@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Extract embedded Texture2D images from the 13 selected loadingbg AssetBundles.
+"""Extract embedded Texture2D images from the selected loadingbg AssetBundles.
 
 Usage:
     python scripts/extract_loadingbg_images.py <source_dir> <output_dir>
 
-`source_dir` must contain the 13 AssetBundle files (login, bg_1..bg_12).
+Every regular file directly under `source_dir` is treated as one AssetBundle
+(pack_loadingbg_onlybg.sh selects all login* files plus bg_1..bg_12);
+subdirectories such as images/ are ignored.
 Extracted PNGs are written to `output_dir` with deterministic names:
 
     <basename>_<width>x<height>.png
@@ -26,7 +28,9 @@ from pathlib import Path
 
 from PIL import Image
 
-NAMES = ["login"] + [f"bg_{i}" for i in range(1, 13)]
+def discover_bundles(source: Path) -> list[str]:
+    """Return the names of all regular files directly under source (sorted)."""
+    return sorted(p.name for p in source.iterdir() if p.is_file())
 
 
 def ensure_default_config(root: Path) -> None:
@@ -43,16 +47,17 @@ def ensure_default_config(root: Path) -> None:
 def extract_highest_res_images(source: Path, output: Path) -> dict[str, Path]:
     """Extract one highest-resolution PNG per AssetBundle.
 
-    Returns a mapping of bundle name (e.g. ``login``) to the written PNG path.
-    Raises ValueError if any of the 13 source bundles is missing.
+    Bundles are discovered dynamically from ``source`` (every regular file),
+    so newly added login/bg bundles are picked up without code changes.
+    Returns a mapping of bundle name to the written PNG path.
+    Raises ValueError if source has no bundle files.
     """
     source = Path(source).resolve()
     output = Path(output).resolve()
+    names = discover_bundles(source)
+    if not names:
+        raise ValueError(f"no bundle files found in {source}")
     output.mkdir(parents=True, exist_ok=True)
-
-    missing = [name for name in NAMES if not (source / name).is_file()]
-    if missing:
-        raise ValueError(f"source missing: {', '.join(missing)}")
 
     original_cwd = Path.cwd()
     written: dict[str, Path] = {}
@@ -63,7 +68,7 @@ def extract_highest_res_images(source: Path, output: Path) -> dict[str, Path]:
 
         ab_dir = root / "ClientAssets" / "JP" / "AssetBundles" / "loadingbg"
         ab_dir.mkdir(parents=True)
-        for name in NAMES:
+        for name in names:
             shutil.copy2(source / name, ab_dir / name)
 
         os.chdir(root)
@@ -72,7 +77,7 @@ def extract_highest_res_images(source: Path, output: Path) -> dict[str, Path]:
 
         out_root = root / "ClientExtract" / "JP" / "single_extractions" / "loadingbg"
 
-        for name in NAMES:
+        for name in names:
             try:
                 extract_from_path(str((ab_dir / name).absolute()))
             except Exception as exc:  # one bad bundle must not kill the whole release
@@ -127,7 +132,7 @@ def main() -> int:
         return 1
 
     if not written:
-        print("[onlybg] ERROR: no images were extracted from the 13 AssetBundles", file=sys.stderr)
+        print("[onlybg] ERROR: no images were extracted from the selected AssetBundles", file=sys.stderr)
         return 1
 
     print(f"[onlybg] extracted {len(written)} highest-resolution PNG images")

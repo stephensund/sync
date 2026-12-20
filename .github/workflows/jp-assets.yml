@@ -178,7 +178,7 @@ jobs:
             echo "(empty)"
           fi
 
-      - name: Pack loadingbg-onlybg (13 files)
+      - name: Pack loadingbg-onlybg (all login* + bg_1..12)
         run: bash scripts/pack_loadingbg_onlybg.sh
 
       # Pack: cold start → only full zips
@@ -260,7 +260,7 @@ jobs:
 
             - jp-client-state.tar: azlassets logical state
             - loadingbg_full.zip / gallerypic_full.zip: full snapshots
-            - loadingbg-onlybg.zip: latest 13 loadingbg bundles + extracted PNG images (images/)
+            - loadingbg-onlybg.zip: all login* bundles + bg_1..bg_12 + highest-resolution PNG images (images/)
             - BGs-PNG.zip: accumulated unique highest-resolution login/bg PNGs across versions
             - loadingbg_diff.zip / gallerypic_diff.zip: incremental diffs (if any)
           files: |
