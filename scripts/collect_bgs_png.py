@@ -17,6 +17,10 @@ instead of overwriting the old one. Identical pictures already have the same
 hash name and are skipped. Bundles are discovered dynamically from source_dir,
 so newly added login* art is collected automatically.
 
+Only 16:9 images are kept. When loading an existing archive, any non-16:9 PNG
+left over from older runs (before the 16:9 preference was introduced) is
+dropped, so the accumulated archive converges to 16:9-only over time.
+
 For local verification only, set BGS_PNG_EXISTING_ZIP to a local archive to
 use instead of downloading from the Release.
 """
@@ -32,10 +36,22 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from PIL import Image
+
 from extract_loadingbg_images import extract_highest_res_images
 
 DEFAULT_TAG = "jp-loadingbg-latest"
 ASSET_NAME = "BGs-PNG.zip"
+
+
+def is_16_9(path: Path) -> bool:
+    """Return True when the PNG's actual dimensions are exactly 16:9."""
+    try:
+        with Image.open(path) as im:
+            width, height = im.size
+    except Exception:
+        return False
+    return width * 9 == height * 16
 
 
 def download_existing_zip(tag: str, dest: Path) -> bool:
@@ -85,7 +101,16 @@ def main() -> int:
         if old_zip is not None:
             with zipfile.ZipFile(old_zip) as archive:
                 archive.extractall(accum)
-            print(f"[bgs-png] existing images: {len(list(accum.glob('*.png')))}")
+            kept = 0
+            dropped = 0
+            for image in sorted(accum.glob("*.png")):
+                if is_16_9(image):
+                    kept += 1
+                else:
+                    image.unlink()
+                    dropped += 1
+                    print(f"[bgs-png] dropped non-16:9: {image.name}")
+            print(f"[bgs-png] existing images: {kept} kept, {dropped} non-16:9 dropped")
 
         written = extract_highest_res_images(source, tmp / "new")
         if not written:
@@ -94,6 +119,9 @@ def main() -> int:
 
         added = 0
         for _bundle_name, path in written.items():
+            if not is_16_9(path):
+                print(f"[bgs-png] skip non-16:9 new image: {path.name}", file=sys.stderr)
+                continue
             digest = hashlib.sha256(path.read_bytes()).hexdigest()[:10]
             target = accum / f"{path.stem}_{digest}.png"
             if target.exists():
