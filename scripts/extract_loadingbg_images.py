@@ -11,8 +11,10 @@ Extracted PNGs are written to `output_dir` with deterministic names:
 
     <basename>_<width>x<height>.png
 
-Only the highest-resolution image (by pixel area) from each AssetBundle is
-kept; ties are broken by SHA-256 for deterministic output.
+For each AssetBundle only one PNG is kept. A 16:9 image is preferred when one
+exists; among the candidates the one with the largest pixel area wins, and
+SHA-256 breaks ties for deterministic output. If no 16:9 image exists, the
+largest image overall is used.
 
 The extraction routine is also imported by collect_bgs_png.py.
 """
@@ -96,8 +98,11 @@ def extract_highest_res_images(source: Path, output: Path) -> dict[str, Path]:
                 print(f"[onlybg] WARN: no image found in {name}", file=sys.stderr)
                 continue
 
-            # Pixel area decides "highest resolution"; SHA-256 breaks ties
-            # so repeated runs always pick the same file.
+            # Ranking priority (lower sort key wins):
+            #   1. 16:9 aspect ratio preferred (w*9 == h*16, exact integer test)
+            #   2. larger pixel area
+            #   3. SHA-256 for deterministic ties
+            # When no candidate is 16:9, this falls back to the largest image.
             ranked: list[tuple[int, str, Path, int, int]] = []
             for candidate in candidates:
                 digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
@@ -105,7 +110,13 @@ def extract_highest_res_images(source: Path, output: Path) -> dict[str, Path]:
                     width, height = im.size
                 ranked.append((width * height, digest, candidate, width, height))
 
-            ranked.sort(key=lambda item: (-item[0], item[1]))
+            ranked.sort(
+                key=lambda item: (
+                    0 if item[3] * 9 == item[4] * 16 else 1,  # 16:9 first
+                    -item[0],                                  # then pixel area
+                    item[1],                                   # then SHA-256
+                )
+            )
             _, _, best, width, height = ranked[0]
             target_name = f"{name}_{width}x{height}.png"
             target = output / target_name
