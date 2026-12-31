@@ -30,6 +30,12 @@ from pathlib import Path
 
 from PIL import Image
 
+
+def is_16_9(width: int, height: int) -> bool:
+    """Return True when width:height is exactly 16:9 (integer math, no floats)."""
+    return width * 9 == height * 16
+
+
 def discover_bundles(source: Path) -> list[str]:
     """Return the names of all regular files directly under source (sorted)."""
     return sorted(p.name for p in source.iterdir() if p.is_file())
@@ -112,9 +118,9 @@ def extract_highest_res_images(source: Path, output: Path) -> dict[str, Path]:
 
             ranked.sort(
                 key=lambda item: (
-                    0 if item[3] * 9 == item[4] * 16 else 1,  # 16:9 first
-                    -item[0],                                  # then pixel area
-                    item[1],                                   # then SHA-256
+                    0 if is_16_9(item[3], item[4]) else 1,  # 16:9 first
+                    -item[0],                               # then pixel area
+                    item[1],                                # then SHA-256
                 )
             )
             _, _, best, width, height = ranked[0]

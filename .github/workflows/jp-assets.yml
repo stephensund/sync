@@ -69,13 +69,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
 
-      - name: Install azlassets
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          # UnityPy 1.26.2 (2026-12-29) segfaults in azlassets' extract_from_path
-          # on CI Linux; pin to last known-good 1.25.4 until upstream is fixed.
-          pip install azlassets "UnityPy==1.25.4"
+          pip install -r requirements.txt
           azl --help
 
       # Restore cache: state + last snapshots
@@ -112,50 +112,9 @@ jobs:
 
       # Download JP assets
       - name: Download JP assets
-        run: |
-          python - <<'PY'
-          import sys
-          import azl
-          import azlassets.classes as cls
-          import azlassets.updater as updater
-
-          # Patch: VersionType __hash__
-          VT = getattr(cls, "VersionType", None)
-          if VT and getattr(VT, "__hash__", None) is None:
-              VT.__hash__ = lambda self: hash(str(self))
-              print("[patch] Patched VersionType.__hash__")
-
-          # Patch: remove_asset / delete_asset_safe for directories
-          import pathlib, shutil
-          for attr in ('remove_asset', 'delete_asset_safe'):
-              if hasattr(updater, attr):
-                  orig = getattr(updater, attr)
-                  def patched(f, orig):
-                      def wrapper(assetpath):
-                          p = pathlib.Path(assetpath.full) if hasattr(assetpath, 'full') else pathlib.Path(assetpath)
-                          if p.is_dir():
-                              shutil.rmtree(p)
-                              print(f"[patch] Removed dir: {p}")
-                          else:
-                              f(assetpath)
-                      return wrapper
-                  setattr(updater, attr, patched(orig, orig))
-                  print(f"[patch] Patched updater.{attr} for directory deletion")
-                  break
-
-          # Download
-          if "${{ steps.mode.outputs.mode }}" == "cold":
-              sys.argv = ["azl", "download", "JP", "--force-refresh"]
-          else:
-              sys.argv = ["azl", "download", "JP"]
-          azl.main()
-          print("[done] Download complete.")
-
-          # Extract
-          sys.argv = ["azl", "extract", "JP"]
-          azl.main()
-          print("[done] Extract complete.")
-          PY
+        env:
+          SYNC_MODE: ${{ steps.mode.outputs.mode }}
+        run: python scripts/download_jp.py
 
       # Collect current files
       - name: Collect loadingbg
@@ -188,10 +147,10 @@ jobs:
         if: steps.mode.outputs.mode == 'cold'
         run: |
           if [ -d "current_loadingbg" ] && [ -n "$(ls -A current_loadingbg 2>/dev/null)" ]; then
-            zip -r loadingbg_full.zip current_loadingbg
+            zip -q -r loadingbg_full.zip current_loadingbg
           fi
           if [ -d "current_gallerypic" ] && [ -n "$(ls -A current_gallerypic 2>/dev/null)" ]; then
-            zip -r gallerypic_full.zip current_gallerypic
+            zip -q -r gallerypic_full.zip current_gallerypic
           fi
 
       # Diff: incremental → diff + full zips

@@ -38,20 +38,19 @@ from pathlib import Path
 
 from PIL import Image
 
-from extract_loadingbg_images import extract_highest_res_images
+from extract_loadingbg_images import extract_highest_res_images, is_16_9 as is_16_9_size
 
 DEFAULT_TAG = "jp-loadingbg-latest"
 ASSET_NAME = "BGs-PNG.zip"
 
 
-def is_16_9(path: Path) -> bool:
+def image_is_16_9(path: Path) -> bool:
     """Return True when the PNG's actual dimensions are exactly 16:9."""
     try:
         with Image.open(path) as im:
-            width, height = im.size
+            return is_16_9_size(*im.size)
     except Exception:
         return False
-    return width * 9 == height * 16
 
 
 def download_existing_zip(tag: str, dest: Path) -> bool:
@@ -104,7 +103,7 @@ def main() -> int:
             kept = 0
             dropped = 0
             for image in sorted(accum.glob("*.png")):
-                if is_16_9(image):
+                if image_is_16_9(image):
                     kept += 1
                 else:
                     image.unlink()
@@ -119,7 +118,7 @@ def main() -> int:
 
         added = 0
         for _bundle_name, path in written.items():
-            if not is_16_9(path):
+            if not image_is_16_9(path):
                 print(f"[bgs-png] skip non-16:9 new image: {path.name}", file=sys.stderr)
                 continue
             digest = hashlib.sha256(path.read_bytes()).hexdigest()[:10]
