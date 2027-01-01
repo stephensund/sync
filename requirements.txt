@@ -1,5 +1,6 @@
 # Runtime dependencies for the JP assets sync workflow.
-# UnityPy is pinned to the last known-good release: 1.26.2 segfaults in its
-# UnityPyBoost C extension during interpreter shutdown (see commit 06d3f6c).
+# UnityPy floor: 1.26.0-1.26.2 segfaulted in the UnityPyBoost C extension
+# during interpreter shutdown and were pulled from PyPI; 1.26.3 (2026-12-31)
+# fixed the refcount bugs in TypeTreeHelper.cpp, so anything older is banned.
 azlassets
-UnityPy==1.25.4
+UnityPy>=1.26.3
